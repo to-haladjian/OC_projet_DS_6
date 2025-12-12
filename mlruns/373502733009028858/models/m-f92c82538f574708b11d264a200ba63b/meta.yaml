@@ -1,0 +1,10 @@
+artifact_location: file:///c:/Users/thoma/Documents/OpenClassrooms/Projet%206/mlruns/373502733009028858/models/m-f92c82538f574708b11d264a200ba63b/artifacts
+creation_timestamp: 1765557719714
+experiment_id: '373502733009028858'
+last_updated_timestamp: 1765557727464
+model_id: m-f92c82538f574708b11d264a200ba63b
+model_type: null
+name: logreg_model
+source_run_id: 56c16541d0c74aeebbdb9d052c573679
+status: 2
+status_message: null

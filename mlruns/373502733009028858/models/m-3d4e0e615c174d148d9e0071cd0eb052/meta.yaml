@@ -1,0 +1,10 @@
+artifact_location: file:///c:/Users/thoma/Documents/OpenClassrooms/Projet%206/mlruns/373502733009028858/models/m-3d4e0e615c174d148d9e0071cd0eb052/artifacts
+creation_timestamp: 1765558873406
+experiment_id: '373502733009028858'
+last_updated_timestamp: 1765558877145
+model_id: m-3d4e0e615c174d148d9e0071cd0eb052
+model_type: null
+name: lgbm_model
+source_run_id: e7bd503343174c7baa51500b87e74474
+status: 2
+status_message: null

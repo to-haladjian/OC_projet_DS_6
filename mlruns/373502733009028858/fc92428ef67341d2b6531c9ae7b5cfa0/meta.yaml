@@ -1,0 +1,15 @@
+artifact_uri: file:///c:/Users/thoma/Documents/OpenClassrooms/Projet%206/mlruns/373502733009028858/fc92428ef67341d2b6531c9ae7b5cfa0/artifacts
+deleted_time: 1765559158650
+end_time: 1765550084940
+entry_point_name: ''
+experiment_id: '373502733009028858'
+lifecycle_stage: deleted
+run_id: fc92428ef67341d2b6531c9ae7b5cfa0
+run_name: lgbm_optimization
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1765550084559
+status: 4
+tags: []
+user_id: thoma

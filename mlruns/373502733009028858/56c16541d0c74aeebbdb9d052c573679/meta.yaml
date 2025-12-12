@@ -1,0 +1,14 @@
+artifact_uri: file:///c:/Users/thoma/Documents/OpenClassrooms/Projet%206/mlruns/373502733009028858/56c16541d0c74aeebbdb9d052c573679/artifacts
+end_time: 1765557727605
+entry_point_name: ''
+experiment_id: '373502733009028858'
+lifecycle_stage: active
+run_id: 56c16541d0c74aeebbdb9d052c573679
+run_name: logreg_optimization
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1765557316482
+status: 3
+tags: []
+user_id: thoma
