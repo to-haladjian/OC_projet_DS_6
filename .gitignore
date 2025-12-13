@@ -1,35 +1,23 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-venv/
-env/
-ENV/
+# Ignore everything
+*
 
-# Jupyter
-.ipynb_checkpoints/
-*.ipynb_checkpoints
+# Allow directories
+!*/
 
-# Data & Models
-*.csv
-*.pkl
-*.h5
-*.joblib
-*.pt
-*.pth
+# Keep specific files
+!modeling.ipynb
+!preprocessing.ipynb
+!poetry.lock
+!pyproject.toml
+!README.md
+!.gitignore
+
+# Explicitly ignore data
 data/
-models/
+*.csv
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Keep only what you need - no wildcard blacklist
+# Python noise
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+mlruns/
