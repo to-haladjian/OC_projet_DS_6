@@ -6,7 +6,7 @@
 
 # Keep specific files
 !modeling.ipynb
-!preprocessing.ipynb
+!preprocessing.py
 !poetry.lock
 !pyproject.toml
 !README.md
