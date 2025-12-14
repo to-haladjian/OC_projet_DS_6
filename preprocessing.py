@@ -29,7 +29,7 @@ class PreprocessingConfig:
     scaler_type: str = "StandardScaler"
     remove_constant_cols: bool = True
     debug: bool = False
-    num_rows: int = None
+    num_rows: int = 10000  # Used only if debug is True
     nan_as_category_train: bool = False
     nan_as_category_bureau_and_balance: bool = True
     nan_as_category_previous_application: bool = True
@@ -251,6 +251,7 @@ def installments_payments(num_rows = None, nan_as_category = True):
 def credit_card_balance(num_rows = None, nan_as_category = True):
     cc = pd.read_csv('data/credit_card_balance.csv', nrows = num_rows)
     cc, cat_cols = one_hot_encoder(cc, nan_as_category= True)
+    cc[cat_cols] = cc[cat_cols].astype(int)
     # General aggregations
     cc.drop(['SK_ID_PREV'], axis= 1, inplace = True)
     cc_agg = cc.groupby('SK_ID_CURR').agg(['min', 'max', 'mean', 'sum', 'var'])
@@ -332,18 +333,23 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     constant_cols = nunique[nunique <= 1].index.tolist()
 
     if constant_cols:
-        train_df = df.drop(columns=constant_cols)
+        df = df.drop(columns=constant_cols)
+
+    df = df.drop(['SK_ID_CURR'], axis=1, errors='ignore')
 
     # Log dataset with MLflow
-    train_df_mlflow = mlflow.data.from_pandas(train_df, name="home-credit-training", targets="TARGET")
+    train_df_mlflow = mlflow.data.from_pandas(df, name="home-credit-training", targets="TARGET")
 
     # Remove ID columns and target
-    train_df = train_df.drop(['SK_ID_CURR', 'TARGET'], axis=1, errors='ignore')
+    train_df = df.drop(['TARGET'], axis=1, errors='ignore')
+    del df
+    gc.collect()
+    
 
     # Instantiate imputer and scaler pipeline
     preprocess_pipeline = Pipeline([
-    ("imputer", SimpleImputer(strategy=config.imputer_strategy)),
-    ("scaler", StandardScaler()),
+        ("imputer", SimpleImputer(strategy=config.imputer_strategy)),
+        ("scaler", StandardScaler()),
     ])
 
     # Fit on the training data and transform training and test data
@@ -360,7 +366,7 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     return {
         "train_data": train_transformed,
         "train_labels": y_train.values,
-        "train_df_mlflow": mlflow.data.from_pandas(train_df, name="training", targets="TARGET"),
+        "train_df_mlflow": train_df_mlflow,
         "pipeline": preprocess_pipeline,
         "pipeline_path": pipeline_path,
         "config": config,
