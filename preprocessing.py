@@ -344,6 +344,8 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     train_df = df.drop(['TARGET'], axis=1, errors='ignore')
     del df
     gc.collect()
+
+    train_features = train_df.columns.tolist()
     
 
     # Instantiate imputer and scaler pipeline
@@ -361,10 +363,12 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
 
     print(f"\nFinal train shape: {train_df.shape}")
     print(f"Target distribution: {np.bincount(y_train)}")
+
+    train_df_transformed = pd.DataFrame(train_transformed, columns= train_features)
     
     # Return everything in a dict
     return {
-        "train_data": train_transformed,
+        "train_data": train_df_transformed,
         "train_labels": y_train.values,
         "train_df_mlflow": train_df_mlflow,
         "pipeline": preprocess_pipeline,
