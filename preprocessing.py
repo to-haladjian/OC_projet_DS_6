@@ -77,6 +77,7 @@ def application_train(num_rows = None, nan_as_category = False):
         df[bin_feature], uniques = pd.factorize(df[bin_feature])
     # Categorical features with One-Hot encode
     df, cat_cols = one_hot_encoder(df, nan_as_category)
+    df[cat_cols] = df[cat_cols].astype(int)
     
     # NaN values for DAYS_EMPLOYED: 365.243 -> nan
     df['DAYS_EMPLOYED'].replace(365243, np.nan, inplace= True)
@@ -94,7 +95,9 @@ def bureau_and_balance(num_rows = None, nan_as_category = True):
     bureau = pd.read_csv('data/bureau.csv', nrows = num_rows)
     bb = pd.read_csv('data/bureau_balance.csv', nrows = num_rows)
     bb, bb_cat = one_hot_encoder(bb, nan_as_category)
+    bb[bb_cat] = bb[bb_cat].astype(int)
     bureau, bureau_cat = one_hot_encoder(bureau, nan_as_category)
+    bureau[bureau_cat] = bureau[bureau_cat].astype(int)
     
     # Bureau balance: Perform aggregations and merge with bureau.csv
     bb_aggregations = {'MONTHS_BALANCE': ['min', 'max', 'size']}
@@ -151,6 +154,7 @@ def bureau_and_balance(num_rows = None, nan_as_category = True):
 def previous_applications(num_rows = None, nan_as_category = True):
     prev = pd.read_csv('data/previous_application.csv', nrows = num_rows)
     prev, cat_cols = one_hot_encoder(prev, nan_as_category= True)
+    prev[cat_cols] = prev[cat_cols].astype(int)
     # Days 365.243 values -> nan
     prev['DAYS_FIRST_DRAWING'].replace(365243, np.nan, inplace= True)
     prev['DAYS_FIRST_DUE'].replace(365243, np.nan, inplace= True)
@@ -197,6 +201,7 @@ def previous_applications(num_rows = None, nan_as_category = True):
 def pos_cash(num_rows = None, nan_as_category = True):
     pos = pd.read_csv('data/POS_CASH_balance.csv', nrows = num_rows)
     pos, cat_cols = one_hot_encoder(pos, nan_as_category= True)
+    pos[cat_cols] = pos[cat_cols].astype(int)
     # Features
     aggregations = {
         'MONTHS_BALANCE': ['max', 'mean', 'size'],
@@ -218,6 +223,7 @@ def pos_cash(num_rows = None, nan_as_category = True):
 def installments_payments(num_rows = None, nan_as_category = True):
     ins = pd.read_csv('data/installments_payments.csv', nrows = num_rows)
     ins, cat_cols = one_hot_encoder(ins, nan_as_category= True)
+    ins[cat_cols] = ins[cat_cols].astype(int)
     # Percentage and difference paid in each installment (amount paid and installment value)
     ins['PAYMENT_PERC'] = ins['AMT_PAYMENT'] / ins['AMT_INSTALMENT']
     ins['PAYMENT_DIFF'] = ins['AMT_INSTALMENT'] - ins['AMT_PAYMENT']
