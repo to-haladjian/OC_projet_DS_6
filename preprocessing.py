@@ -82,11 +82,15 @@ def application_train(num_rows = None, nan_as_category = False):
     # NaN values for DAYS_EMPLOYED: 365.243 -> nan
     df['DAYS_EMPLOYED'].replace(365243, np.nan, inplace= True)
     # Some simple new features (percentages)
-    df['DAYS_EMPLOYED_PERC'] = df['DAYS_EMPLOYED'] / df['DAYS_BIRTH']
-    df['INCOME_CREDIT_PERC'] = df['AMT_INCOME_TOTAL'] / df['AMT_CREDIT']
-    df['INCOME_PER_PERSON'] = df['AMT_INCOME_TOTAL'] / df['CNT_FAM_MEMBERS']
-    df['ANNUITY_INCOME_PERC'] = df['AMT_ANNUITY'] / df['AMT_INCOME_TOTAL']
-    df['PAYMENT_RATE'] = df['AMT_ANNUITY'] / df['AMT_CREDIT']
+    new_features = pd.DataFrame({
+        'DAYS_EMPLOYED_PERC': df['DAYS_EMPLOYED'] / df['DAYS_BIRTH'],
+        'INCOME_CREDIT_PERC': df['AMT_INCOME_TOTAL'] / df['AMT_CREDIT'],
+        'INCOME_PER_PERSON': df['AMT_INCOME_TOTAL'] / df['CNT_FAM_MEMBERS'],
+        'ANNUITY_INCOME_PERC': df['AMT_ANNUITY'] / df['AMT_INCOME_TOTAL'],
+        'PAYMENT_RATE': df['AMT_ANNUITY'] / df['AMT_CREDIT']
+    }, index=df.index)
+    
+    df = pd.concat([df, new_features], axis=1)
     gc.collect()
     return df
 
@@ -352,7 +356,8 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     gc.collect()
 
     train_features = train_df.columns.tolist()
-    
+
+    train_df = train_df.replace([np.inf, -np.inf], np.nan)
 
     # Instantiate imputer and scaler pipeline
     preprocess_pipeline = Pipeline([
