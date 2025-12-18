@@ -9,6 +9,8 @@ from sklearn.preprocessing import StandardScaler
 import joblib
 from dataclasses import dataclass, asdict
 import time
+from scipy import stats
+
 
 ############################################################
 #                   Wrappers and Configs                   #
@@ -17,9 +19,10 @@ import time
 # Utility function to time code blocks
 @contextmanager
 def timer(title):
+    print("Starting {}".format(title))
     t0 = time.time()
     yield
-    print("{} - done in {:.0f}s".format(title, time.time() - t0))
+    print("Done in {:.0f}s".format(time.time() - t0))
 
 
 @dataclass
@@ -36,6 +39,8 @@ class PreprocessingConfig:
     nan_as_category_pos_cash: bool = True
     nan_as_category_installments: bool = True
     nan_as_category_credit_card: bool = True
+    remove_highly_correlated: bool = True
+    correlation_threshold: float = 0.90
 
     
     def to_dict(self):
@@ -91,6 +96,7 @@ def application_train(num_rows = None, nan_as_category = False):
     }, index=df.index)
     
     df = pd.concat([df, new_features], axis=1)
+    del new_features
     gc.collect()
     return df
 
@@ -272,6 +278,43 @@ def credit_card_balance(num_rows = None, nan_as_category = True):
     gc.collect()
     return cc_agg
 
+############################################################
+#                Analyze features functions                #
+############################################################
+
+
+def analyze_highly_correlated_features(X: pd.DataFrame, y: pd.Series = None, threshold: float = 0.90):
+    """Analyze and identify highly correlated features to remove.
+    
+    Args:
+        X (pd.DataFrame): Feature dataframe.
+        y (pd.Series, optional): Target variable. Defaults to None.
+    """
+    corr_matrix = X.corr()
+    features_to_remove = set()
+
+    for i in range(len(corr_matrix.columns)):
+        for j in range(i+1, len(corr_matrix.columns)):
+            if abs(corr_matrix.iloc[i, j]) > threshold:
+                feat1 = corr_matrix.columns[i]
+                feat2 = corr_matrix.columns[j]
+                corr_val = corr_matrix.iloc[i, j]
+                
+                # Decide which feature to remove
+                if y is not None:
+                    # Keep feature with higher correlation to target
+                    corr1 = abs(stats.pearsonr(X[feat1].fillna(X[feat1].mean()), y)[0])
+                    corr2 = abs(stats.pearsonr(X[feat2].fillna(X[feat2].mean()), y)[0])
+                    feature_to_remove = feat1 if corr1 < corr2 else feat2
+                else:
+                    # Keep feature with lower average correlation to all other features
+                    avg_corr1 = corr_matrix[feat1].abs().mean()
+                    avg_corr2 = corr_matrix[feat2].abs().mean()
+                    feature_to_remove = feat1 if avg_corr1 > avg_corr2 else feat2
+                
+                features_to_remove.add(feature_to_remove)
+    print(f"Removing {len(features_to_remove)} highly correlated features.")
+    return X.drop(columns=list(features_to_remove))
 
 ############################################################
 #                Main preprocessing function               #
@@ -359,23 +402,32 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
 
     train_df = train_df.replace([np.inf, -np.inf], np.nan)
 
-    # Instantiate imputer and scaler pipeline
-    preprocess_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy=config.imputer_strategy)),
-        ("scaler", StandardScaler()),
-    ])
+    with timer("fitting and transforming data with pipeline"):
+        # Instantiate imputer and scaler pipeline
+        preprocess_pipeline = Pipeline([
+            ("imputer", SimpleImputer(strategy=config.imputer_strategy)),
+            ("scaler", StandardScaler()),
+        ])
 
-    # Fit on the training data and transform training and test data
-    train_transformed = preprocess_pipeline.fit_transform(train_df)
+        # Fit on the training data and transform training and test data
+        train_transformed = preprocess_pipeline.fit_transform(train_df)
 
     # Save pipeline
     pipeline_path = "preprocessing_pipeline.pkl"
     joblib.dump(preprocess_pipeline, pipeline_path)
 
-    print(f"\nFinal train shape: {train_df.shape}")
-    print(f"Target distribution: {np.bincount(y_train)}")
-
     train_df_transformed = pd.DataFrame(train_transformed, columns= train_features)
+
+    if config.remove_highly_correlated:
+        with timer("highly correlated features analysis"):
+            train_df_transformed = analyze_highly_correlated_features(
+                train_df_transformed,
+                y= y_train,
+                threshold= config.correlation_threshold
+            )
+
+    print(f"\nFinal train shape: {train_df_transformed.shape}")
+    print(f"Target distribution: {np.bincount(y_train)}")
     
     # Return everything in a dict
     return {
