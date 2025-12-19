@@ -8,6 +8,8 @@
 !modeling.py
 !preprocessing.py
 !feature_validation.py
+!feature_selection.py
+!FEATURE_SELECTION_GUIDE.md
 !poetry.lock
 !pyproject.toml
 !README.md

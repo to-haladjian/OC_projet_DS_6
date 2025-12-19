@@ -72,7 +72,12 @@ class ModelConfig:
     fp_cost: int = 1
     random_state: int = 42
     use_pruning: bool = True # Whether to use Optuna's pruning feature
-    
+
+    # Feature selection options
+    use_feature_selection: bool = False
+    n_features_to_select: int = 200
+    feature_selection_method: str = "lightgbm"  # 'lightgbm', 'mutual_info', or 'correlation'
+
     def to_dict(self):
         return asdict(self)
 
@@ -513,18 +518,40 @@ def train_models(
         feature_validation_config = FeatureValidationConfig()
     
     # Preprocessing data
-    print("Preprocessing data...")
+    print(f"\n{'='*60}")
+    print(f"Preprocessing Data")
+    print(f"{'='*60}")
     data = preprocess_full_pipeline(preprocessing_config, feature_validation_config)
     
     # Split data
     X_train, X_val, y_train, y_val = train_test_split(
-        data["train_data"], 
+        data["train_data"],
         data["train_labels"],
         test_size=model_config.validation_split if model_config else 0.2,
         random_state=42,
         stratify=data["train_labels"]
     )
-    
+
+    # Optional feature selection
+    selected_features = None
+    if model_config and model_config.use_feature_selection:
+        from feature_selection import quick_feature_selection_pipeline
+
+        print(f"\n{'='*60}")
+        print(f"Feature Selection Enabled")
+        print(f"{'='*60}")
+        print(f"Method: {model_config.feature_selection_method}")
+        print(f"Target features: {model_config.n_features_to_select}")
+
+        X_train, X_val, selected_features = quick_feature_selection_pipeline(
+            X_train, y_train, X_val,
+            target_features=model_config.n_features_to_select,
+            method=model_config.feature_selection_method
+        )
+
+        print(f"✓ Feature selection complete")
+        print(f"New feature count: {X_train.shape[1]}")
+
     results = {}
     
     # Train each model
@@ -550,10 +577,26 @@ def train_models(
             # Log preprocessing artifacts
             mlflow.log_input(data["train_df_mlflow"], context="training")
             mlflow_exp.log_artifact_with_metadata(data["pipeline_path"], "preprocessing_pipeline")
-            
+
+            # Log feature validation artifacts
+            if "feature_validator" in data:
+                data["feature_validator"].log_artifacts_to_mlflow()
+
             # Log dataset metadata
             mlflow.log_params(data["metadata"])
-            
+
+            # Log feature selection info
+            if selected_features is not None:
+                mlflow.log_param("feature_selection_enabled", True)
+                mlflow.log_param("n_selected_features", len(selected_features))
+                # Save selected features to file
+                selected_features_df = pd.DataFrame({'feature': selected_features})
+                selected_features_path = f"selected_features_{model_name}.csv"
+                selected_features_df.to_csv(selected_features_path, index=False)
+                mlflow_exp.log_artifact_with_metadata(selected_features_path, "selected_features")
+            else:
+                mlflow.log_param("feature_selection_enabled", False)
+
             # Optimize model
             result = optimize_model(
                 model_name=model_name,

@@ -428,6 +428,7 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None,
         "pipeline_path": pipeline_path,
         "config": config,
         "feature_validation_config": feature_validation_config,
+        "feature_validator": feature_validator,  # Return validator for MLflow logging
         "metadata": {
             "train_shape": train_transformed.shape,
             "n_features": train_transformed.shape[1],
