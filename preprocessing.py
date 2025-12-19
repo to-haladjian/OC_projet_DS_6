@@ -11,7 +11,7 @@ from dataclasses import dataclass, asdict
 import time
 from scipy import stats
 
-#from feature_validation import FeatureValidationConfig, FeatureValidator
+from feature_validation import FeatureValidationConfig, validate_features, FeatureValidator
 
 
 ############################################################
@@ -24,7 +24,7 @@ def timer(title):
     print("Starting {}".format(title))
     t0 = time.time()
     yield
-    print("Done in {:.0f}s".format(time.time() - t0))
+    print("{} - Done in {:.0f}s".format(title, time.time() - t0))
 
 
 @dataclass
@@ -350,6 +350,7 @@ def join_all_data(config: PreprocessingConfig = None):
 
     # Sanitize feature names
     df = sanitize_feature_names(df)
+    df = df.replace([np.inf, -np.inf], np.nan)
     return df
 
 ############################################################
@@ -407,20 +408,10 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     # Join all data
     df = join_all_data(config)
 
-    # Remove columns with all NaN values
-    df = df.dropna(axis=1, how='all')
-
     # Save target and IDs
     y_train = df['TARGET'].astype(int)
 
-    #Remove constant columns
-    nunique = df.nunique()
-    constant_cols = nunique[nunique <= 1].index.tolist()
-
-    if constant_cols:
-        df = df.drop(columns=constant_cols)
-
-    df = df.drop(['SK_ID_CURR'], axis=1, errors='ignore')
+    df = df.set_index('SK_ID_CURR')
 
     # Log dataset with MLflow
     train_df_mlflow = mlflow.data.from_pandas(df, name="home-credit-training", targets="TARGET")
@@ -430,9 +421,20 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     del df
     gc.collect()
 
+    feature_validator = FeatureValidator(config=FeatureValidationConfig())
+    with timer("feature validation"):
+        train_df = validate_features(
+            feature_validator,
+            train_df,
+            y= y_train
+        )
+    
+    with timer("cleaning features"):
+        train_df = feature_validator.clean_features(train_df)
+
     train_features = train_df.columns.tolist()
 
-    train_df = train_df.replace([np.inf, -np.inf], np.nan)
+    
 
     with timer("fitting and transforming data with pipeline"):
         # Instantiate imputer and scaler pipeline
@@ -449,14 +451,6 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     joblib.dump(preprocess_pipeline, pipeline_path)
 
     train_df_transformed = pd.DataFrame(train_transformed, columns= train_features)
-
-    if config.remove_highly_correlated:
-        with timer("highly correlated features analysis"):
-            train_df_transformed = analyze_highly_correlated_features(
-                train_df_transformed,
-                y= y_train,
-                threshold= config.correlation_threshold
-            )
 
     print(f"\nFinal train shape: {train_df_transformed.shape}")
     print(f"Target distribution: {np.bincount(y_train)}")

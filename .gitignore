@@ -5,7 +5,7 @@
 !*/
 
 # Keep specific files
-!modeling.ipynb
+!modeling.py
 !preprocessing.py
 !feature_validation.py
 !poetry.lock
