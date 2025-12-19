@@ -11,6 +11,8 @@ from dataclasses import dataclass, asdict
 import time
 from scipy import stats
 
+#from feature_validation import FeatureValidationConfig, FeatureValidator
+
 
 ############################################################
 #                   Wrappers and Configs                   #
@@ -28,19 +30,30 @@ def timer(title):
 @dataclass
 class PreprocessingConfig:
     """Configuration for preprocessing pipeline."""
-    imputer_strategy: str = "median"
-    scaler_type: str = "StandardScaler"
-    remove_constant_cols: bool = True
+    
+    # Enable debug mode to use a subset of data
     debug: bool = False
     num_rows: int = 10000  # Used only if debug is True
+
+    # NaN handling for different tables
     nan_as_category_train: bool = False
     nan_as_category_bureau_and_balance: bool = True
     nan_as_category_previous_application: bool = True
     nan_as_category_pos_cash: bool = True
     nan_as_category_installments: bool = True
     nan_as_category_credit_card: bool = True
-    remove_highly_correlated: bool = True
-    correlation_threshold: float = 0.90
+
+    # Feature removal options
+    validation_remove_high_correlation: bool = True
+    validation_remove_low_variance: bool = True
+    validation_remove_high_missing: bool = True
+    validation_correlation_threshold: float = 0.90
+    validation_variance_threshold: float = 0.01
+    validation_missing_threshold: float = 0.5
+
+    # Imputer and scaler settings
+    imputer_strategy: str = "median"
+    scaler_type: str = "StandardScaler"
 
     
     def to_dict(self):
@@ -278,56 +291,19 @@ def credit_card_balance(num_rows = None, nan_as_category = True):
     gc.collect()
     return cc_agg
 
+
 ############################################################
-#                Analyze features functions                #
+#                    Join all tables                       #
 ############################################################
 
-
-def analyze_highly_correlated_features(X: pd.DataFrame, y: pd.Series = None, threshold: float = 0.90):
-    """Analyze and identify highly correlated features to remove.
+def join_all_data(config: PreprocessingConfig = None):
+    """
+    Join all data tables into a single dataframe.
     
-    Args:
-        X (pd.DataFrame): Feature dataframe.
-        y (pd.Series, optional): Target variable. Defaults to None.
+    :param config: Description
+    :type config: PreprocessingConfig
     """
-    corr_matrix = X.corr()
-    features_to_remove = set()
 
-    for i in range(len(corr_matrix.columns)):
-        for j in range(i+1, len(corr_matrix.columns)):
-            if abs(corr_matrix.iloc[i, j]) > threshold:
-                feat1 = corr_matrix.columns[i]
-                feat2 = corr_matrix.columns[j]
-                corr_val = corr_matrix.iloc[i, j]
-                
-                # Decide which feature to remove
-                if y is not None:
-                    # Keep feature with higher correlation to target
-                    corr1 = abs(stats.pearsonr(X[feat1].fillna(X[feat1].mean()), y)[0])
-                    corr2 = abs(stats.pearsonr(X[feat2].fillna(X[feat2].mean()), y)[0])
-                    feature_to_remove = feat1 if corr1 < corr2 else feat2
-                else:
-                    # Keep feature with lower average correlation to all other features
-                    avg_corr1 = corr_matrix[feat1].abs().mean()
-                    avg_corr2 = corr_matrix[feat2].abs().mean()
-                    feature_to_remove = feat1 if avg_corr1 > avg_corr2 else feat2
-                
-                features_to_remove.add(feature_to_remove)
-    print(f"Removing {len(features_to_remove)} highly correlated features.")
-    return X.drop(columns=list(features_to_remove))
-
-############################################################
-#                Main preprocessing function               #
-############################################################
-
-# Full preprocessing pipeline
-def preprocess_full_pipeline(config: PreprocessingConfig = None):
-    """
-    Full preprocessing pipeline without mixing train and test data.
-    
-    Returns:
-        X_train, y_train, X_test, test_ids
-    """
     if config is None:
         config = PreprocessingConfig()
     
@@ -374,6 +350,62 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
 
     # Sanitize feature names
     df = sanitize_feature_names(df)
+    return df
+
+############################################################
+#                Analyze features functions                #
+############################################################
+
+
+# def analyze_highly_correlated_features(X: pd.DataFrame, y: pd.Series = None, threshold: float = 0.90):
+#     """Analyze and identify highly correlated features to remove.
+    
+#     Args:
+#         X (pd.DataFrame): Feature dataframe.
+#         y (pd.Series, optional): Target variable. Defaults to None.
+#     """
+#     corr_matrix = X.corr()
+#     features_to_remove = set()
+
+#     for i in range(len(corr_matrix.columns)):
+#         for j in range(i+1, len(corr_matrix.columns)):
+#             if abs(corr_matrix.iloc[i, j]) > threshold:
+#                 feat1 = corr_matrix.columns[i]
+#                 feat2 = corr_matrix.columns[j]
+#                 corr_val = corr_matrix.iloc[i, j]
+                
+#                 # Decide which feature to remove
+#                 if y is not None:
+#                     # Keep feature with higher correlation to target
+#                     corr1 = abs(stats.pearsonr(X[feat1].fillna(X[feat1].mean()), y)[0])
+#                     corr2 = abs(stats.pearsonr(X[feat2].fillna(X[feat2].mean()), y)[0])
+#                     feature_to_remove = feat1 if corr1 < corr2 else feat2
+#                 else:
+#                     # Keep feature with lower average correlation to all other features
+#                     avg_corr1 = corr_matrix[feat1].abs().mean()
+#                     avg_corr2 = corr_matrix[feat2].abs().mean()
+#                     feature_to_remove = feat1 if avg_corr1 > avg_corr2 else feat2
+                
+#                 features_to_remove.add(feature_to_remove)
+#     print(f"Removing {len(features_to_remove)} highly correlated features.")
+#     return X.drop(columns=list(features_to_remove))
+
+############################################################
+#                Main preprocessing function               #
+############################################################
+
+# Full preprocessing pipeline
+def preprocess_full_pipeline(config: PreprocessingConfig = None):
+    """
+    Full preprocessing pipeline without mixing train and test data.
+    
+    Returns:
+        X_train, y_train, X_test, test_ids
+    """
+    if config is None:
+        config = PreprocessingConfig()
+    # Join all data
+    df = join_all_data(config)
 
     # Remove columns with all NaN values
     df = df.dropna(axis=1, how='all')
