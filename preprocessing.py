@@ -350,53 +350,19 @@ def join_all_data(config: PreprocessingConfig = None):
 
     # Sanitize feature names
     df = sanitize_feature_names(df)
+    # Replace inf values with NaN
     df = df.replace([np.inf, -np.inf], np.nan)
+    # Set SK_ID_CURR as index
+    df = df.set_index('SK_ID_CURR')
     return df
-
-############################################################
-#                Analyze features functions                #
-############################################################
-
-
-# def analyze_highly_correlated_features(X: pd.DataFrame, y: pd.Series = None, threshold: float = 0.90):
-#     """Analyze and identify highly correlated features to remove.
-    
-#     Args:
-#         X (pd.DataFrame): Feature dataframe.
-#         y (pd.Series, optional): Target variable. Defaults to None.
-#     """
-#     corr_matrix = X.corr()
-#     features_to_remove = set()
-
-#     for i in range(len(corr_matrix.columns)):
-#         for j in range(i+1, len(corr_matrix.columns)):
-#             if abs(corr_matrix.iloc[i, j]) > threshold:
-#                 feat1 = corr_matrix.columns[i]
-#                 feat2 = corr_matrix.columns[j]
-#                 corr_val = corr_matrix.iloc[i, j]
-                
-#                 # Decide which feature to remove
-#                 if y is not None:
-#                     # Keep feature with higher correlation to target
-#                     corr1 = abs(stats.pearsonr(X[feat1].fillna(X[feat1].mean()), y)[0])
-#                     corr2 = abs(stats.pearsonr(X[feat2].fillna(X[feat2].mean()), y)[0])
-#                     feature_to_remove = feat1 if corr1 < corr2 else feat2
-#                 else:
-#                     # Keep feature with lower average correlation to all other features
-#                     avg_corr1 = corr_matrix[feat1].abs().mean()
-#                     avg_corr2 = corr_matrix[feat2].abs().mean()
-#                     feature_to_remove = feat1 if avg_corr1 > avg_corr2 else feat2
-                
-#                 features_to_remove.add(feature_to_remove)
-#     print(f"Removing {len(features_to_remove)} highly correlated features.")
-#     return X.drop(columns=list(features_to_remove))
 
 ############################################################
 #                Main preprocessing function               #
 ############################################################
 
 # Full preprocessing pipeline
-def preprocess_full_pipeline(config: PreprocessingConfig = None):
+def preprocess_full_pipeline(config: PreprocessingConfig = None,
+                             feature_validation_config: FeatureValidationConfig = None):
     """
     Full preprocessing pipeline without mixing train and test data.
     
@@ -405,36 +371,34 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
     """
     if config is None:
         config = PreprocessingConfig()
+
+    if feature_validation_config is None:
+        feature_validation_config = FeatureValidationConfig()
+
     # Join all data
     df = join_all_data(config)
 
     # Save target and IDs
     y_train = df['TARGET'].astype(int)
 
-    df = df.set_index('SK_ID_CURR')
-
     # Log dataset with MLflow
     train_df_mlflow = mlflow.data.from_pandas(df, name="home-credit-training", targets="TARGET")
 
-    # Remove ID columns and target
+    # Remove target
     train_df = df.drop(['TARGET'], axis=1, errors='ignore')
     del df
     gc.collect()
 
-    feature_validator = FeatureValidator(config=FeatureValidationConfig())
+    feature_validator = FeatureValidator(config=feature_validation_config)
     with timer("feature validation"):
-        train_df = validate_features(
-            feature_validator,
-            train_df,
-            y= y_train
-        )
+        validation_results = feature_validator.validate_all(train_df, y_train)
     
     with timer("cleaning features"):
-        train_df = feature_validator.clean_features(train_df)
+        train_df = feature_validator.get_cleaned_features(train_df)
 
     train_features = train_df.columns.tolist()
 
-    
+
 
     with timer("fitting and transforming data with pipeline"):
         # Instantiate imputer and scaler pipeline
@@ -452,7 +416,7 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
 
     train_df_transformed = pd.DataFrame(train_transformed, columns= train_features)
 
-    print(f"\nFinal train shape: {train_df_transformed.shape}")
+    print(f"Final train shape: {train_df_transformed.shape}")
     print(f"Target distribution: {np.bincount(y_train)}")
     
     # Return everything in a dict
@@ -463,6 +427,7 @@ def preprocess_full_pipeline(config: PreprocessingConfig = None):
         "pipeline": preprocess_pipeline,
         "pipeline_path": pipeline_path,
         "config": config,
+        "feature_validation_config": feature_validation_config,
         "metadata": {
             "train_shape": train_transformed.shape,
             "n_features": train_transformed.shape[1],

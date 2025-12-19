@@ -35,14 +35,14 @@ class FeatureValidationConfig:
     def to_dict(self):
         """Convert config to dictionary for MLflow logging."""
         return {
-            'preprocessing_n_top_features': self.n_top_features,
-            'preprocessing_correlation_threshold': self.correlation_threshold,
-            'preprocessing_variance_threshold': self.variance_threshold,
-            'preprocessing_missing_threshold': self.missing_threshold,
-            'preprocessing_remove_high_correlation': self.remove_high_correlation,
-            'preprocessing_remove_low_variance': self.remove_low_variance,
-            'preprocessing_remove_high_missing': self.remove_high_missing,
-            'preprocessing_random_state': self.random_state
+            'n_top_features': self.n_top_features,
+            'correlation_threshold': self.correlation_threshold,
+            'variance_threshold': self.variance_threshold,
+            'missing_threshold': self.missing_threshold,
+            'remove_high_correlation': self.remove_high_correlation,
+            'remove_low_variance': self.remove_low_variance,
+            'remove_high_missing': self.remove_high_missing,
+            'random_state': self.random_state
         }
 
 
@@ -507,7 +507,7 @@ class FeatureValidator:
         }
     
     def _generate_summary_report(self):
-        """Generate human-readable summary report."""
+        """Generate summary report."""
         summary = []
         summary.append("=" * 80)
         summary.append("FEATURE VALIDATION SUMMARY")
@@ -627,7 +627,7 @@ class FeatureValidator:
                 
             print(f"{'='*80}\n")
         else:
-            print("\nℹ️  No features to remove based on current criteria and thresholds.")
+            print("\nNo features to remove based on current criteria and thresholds.")
         
         # Remove features
         X_cleaned = X.drop(columns=[f for f in features_to_remove if f in X.columns])

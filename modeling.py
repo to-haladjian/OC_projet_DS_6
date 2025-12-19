@@ -18,6 +18,7 @@ from imblearn.over_sampling import SMOTE
 import joblib
 
 from preprocessing import PreprocessingConfig, preprocess_full_pipeline, timer
+from feature_validation import FeatureValidationConfig
 
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
@@ -114,11 +115,14 @@ class MLflowExperiment:
     """Context manager for MLflow experiments with automatic logging."""
     
     def __init__(self, experiment_name: str, run_name: str, 
-                 config: ModelConfig, preprocessing_config: PreprocessingConfig = None):
+                 config: ModelConfig, 
+                 preprocessing_config: PreprocessingConfig = None,
+                 feature_validation_config: FeatureValidationConfig = None):
         self.experiment_name = experiment_name
         self.run_name = f"{run_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         self.config = config
         self.preprocessing_config = preprocessing_config
+        self.feature_validation_config = feature_validation_config
         self.run = None
         
     def __enter__(self):
@@ -129,6 +133,8 @@ class MLflowExperiment:
         mlflow.log_params(self.config.to_dict())
         if self.preprocessing_config:
             mlflow.log_params({f"prep_{k}": v for k, v in self.preprocessing_config.to_dict().items()})
+        if self.feature_validation_config:
+            mlflow.log_params({f"fv_{k}": v for k, v in self.feature_validation_config.to_dict().items()})
         
         return self
     
@@ -343,7 +349,7 @@ def objective(trial, model_name, X_train, y_train, fn_cost, fp_cost, n_splits, r
         else:
             y_tr, y_val = y_train[train_idx], y_train[valid_idx]
 
-        # Apply SMOTE only to training fold
+        # Apply SMOTE to training fold
         smote = SMOTE(
             sampling_strategy=smote_sampling,
             k_neighbors=smote_k,
@@ -491,7 +497,8 @@ def optimize_model(
 def train_models(
     model_names=None,
     preprocessing_config: PreprocessingConfig = None,
-    model_config: ModelConfig = None
+    model_config: ModelConfig = None,
+    feature_validation_config: FeatureValidationConfig = None
 ):
     """
     Main training pipeline with clean MLflow logging.
@@ -501,10 +508,13 @@ def train_models(
 
     if preprocessing_config is None:
         preprocessing_config = PreprocessingConfig()
+
+    if feature_validation_config is None:
+        feature_validation_config = FeatureValidationConfig()
     
-    # Preprocess data once
+    # Preprocessing data
     print("Preprocessing data...")
-    data = preprocess_full_pipeline(preprocessing_config)
+    data = preprocess_full_pipeline(preprocessing_config, feature_validation_config)
     
     # Split data
     X_train, X_val, y_train, y_val = train_test_split(
@@ -537,7 +547,7 @@ def train_models(
             preprocessing_config=preprocessing_config
         ) as mlflow_exp:
             
-            # Log preprocessing artifacts (once per run)
+            # Log preprocessing artifacts
             mlflow.log_input(data["train_df_mlflow"], context="training")
             mlflow_exp.log_artifact_with_metadata(data["pipeline_path"], "preprocessing_pipeline")
             
